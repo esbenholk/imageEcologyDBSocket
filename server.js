@@ -6,52 +6,54 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const app = express();
+
+// Heroku sits behind a proxy
+app.set("trust proxy", 1);
+
 const server = createServer(app);
 const io = new Server(server, {
+  // 🔑 If your Unity client uses older Engine.IO (v3), enable this:
+  allowEIO3: true,
+
+  // 🔐 CORS: during debug use "*", then lock it down to your real origins
   cors: {
-    origin: "*", // Allow all origins (adjust for production)
+    origin: [
+      "*",
+      "http://localhost:3000",
+      "http://localhost:5173",
+      "https://YOUR-WEBGL-DOMAIN.example",
+    ],
     methods: ["GET", "POST"],
+    credentials: true,
   },
+
+  // 🛰️ Keep the link healthy behind proxies
+  pingInterval: 25000,
+  pingTimeout: 60000,
 });
 
-// Example variable for your target game socket ID
 let GameSocketID = null;
 
 io.on("connection", (socket) => {
-  console.log("New client connected:", socket.id);
+  console.log("Connected:", socket.id);
 
-  // Register this socket as the game socket (for example)
   if (!GameSocketID) {
     GameSocketID = socket.id;
     console.log("GameSocketID set:", GameSocketID);
   }
 
-  // Handle 'hello' event from clients
   socket.on("hello", (data) => {
-    console.log(`${data.name} says hi`, socket.id, data);
-
-    // Send 'hello' event to the main game socket (or everyone)
-    if (GameSocketID) {
-      io.to(GameSocketID).emit("hello", data);
-    } else {
-      console.warn("GameSocketID not set yet!");
-    }
+    console.log(`${data?.name ?? "unknown"} says hi`, socket.id, data);
+    if (GameSocketID) io.to(GameSocketID).emit("hello", data);
   });
 
-  socket.on("disconnect", () => {
-    console.log("Client disconnected:", socket.id);
-    if (socket.id === GameSocketID) {
-      GameSocketID = null;
-      console.log("GameSocketID cleared");
-    }
+  socket.on("disconnect", (reason) => {
+    console.log("Disconnected:", socket.id, reason);
+    if (socket.id === GameSocketID) GameSocketID = null;
   });
 });
 
-app.get("/", (req, res) => {
-  res.send("Socket.IO server is running ✅");
-});
+app.get("/", (_, res) => res.send("Socket.IO server is running ✅"));
 
-const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log(`Server on ${PORT}`));
