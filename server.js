@@ -11,26 +11,15 @@ const app = express();
 app.set("trust proxy", 1);
 
 const server = createServer(app);
+
 const io = new Server(server, {
-  // 🔑 If your Unity client uses older Engine.IO (v3), enable this:
+  path: "/socket.io/",
   allowEIO3: true,
-
-  // 🔐 CORS: during debug use "*", then lock it down to your real origins
-  cors: {
-    origin: [
-      "*",
-      "http://localhost:3000",
-      "http://localhost:5173",
-      "https://YOUR-WEBGL-DOMAIN.example",
-    ],
-    methods: ["GET", "POST"],
-    credentials: true,
-  },
-
-  // 🛰️ Keep the link healthy behind proxies
+  cors: { origin: "*", methods: ["GET", "POST"], credentials: true },
   pingInterval: 25000,
   pingTimeout: 60000,
 });
+app.set("trust proxy", 1);
 
 let GameSocketID = null;
 
@@ -55,5 +44,5 @@ io.on("connection", (socket) => {
 
 app.get("/", (_, res) => res.send("Socket.IO server is running ✅"));
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => console.log(`Server on ${PORT}`));
